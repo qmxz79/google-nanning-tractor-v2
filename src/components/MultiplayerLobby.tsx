@@ -300,7 +300,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onJoinSucces
               南<span className="text-xs absolute bottom-1 right-1 opacity-50 font-sans">Nanning</span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-widest mb-1 text-center font-serif">南宁四副牌拖拉机</h2>
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-widest mb-1 text-center font-serif">南宁六副牌拖拉机</h2>
             <p className="text-xs text-gold/60 tracking-[0.2em] font-bold uppercase mb-6 text-center">Nanning Tractor Poker Lobby</p>
 
             {/* Error Message banner */}

@@ -113,7 +113,7 @@ function selectAICardsOfSuit(
   const M = Math.min(targetCount, sameSuitCards.length);
   if (M === 0) return [];
 
-  if (M === 6 && leadPattern.type === 'BULLDOZER') {
+  if (M === 6 && (leadPattern.type === 'BULLDOZER' || leadPattern.type === 'LONG_TRIPLE')) {
     return selectAIBulldozer6Cards(sameSuitCards, trumpSuit, level);
   }
 
@@ -223,6 +223,8 @@ function selectAICardsOfSuit(
   if (leadPattern.type === 'TRACTOR' || leadPattern.type === 'PAIR') componentSize = 2;
   else if (leadPattern.type === 'BULLDOZER' || leadPattern.type === 'TRIPLE') componentSize = 3;
   else if (leadPattern.type === 'PLANE' || leadPattern.type === 'QUAD') componentSize = 4;
+
+  if (leadPattern.type.endsWith('_KIND')) componentSize = M;
 
   if (componentSize > 1) {
     const components: Card[] = [];

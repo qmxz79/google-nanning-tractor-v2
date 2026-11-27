@@ -31,6 +31,10 @@ export type CardPatternType =
   | 'BULLDOZER' 
   | 'QUAD' 
   | 'PLANE' 
+  | 'FIVE_KIND'
+  | 'SIX_KIND'
+  | 'LONG_TRIPLE'
+  | 'LONG_QUAD'
   | 'NONE';
 
 export interface CardPattern {

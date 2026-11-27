@@ -82,18 +82,18 @@ export class GeneralGameEngine {
 
   calculateLevelIncrease(score: number): number {
     if (score < 0) {
-      return 3 + Math.floor(Math.abs(score) / 80);
+      return 3 + Math.floor(Math.abs(score) / 120);
     }
     if (score === 0) return 3;
-    if (score < 80) return 2;
-    if (score < 160) return 1;
+    if (score < 120) return 2;
+    if (score < 240) return 1;
     return 0; // Banker loses
   }
 
   calculateChallengerLevelIncrease(score: number): number {
-    if (score >= 320) return 2 + Math.floor((score - 320) / 80);
-    if (score >= 240) return 1;
-    if (score >= 160) return 0; // Take over but no level up
+    if (score >= 480) return 2 + Math.floor((score - 480) / 120);
+    if (score >= 360) return 1;
+    if (score >= 240) return 0; // Take over but no level up
     return -1; // Fail to take over
   }
 }

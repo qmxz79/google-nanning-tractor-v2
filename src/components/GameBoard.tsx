@@ -4,7 +4,7 @@ import { Hand } from './Hand';
 import { PlayingCard } from './PlayingCard';
 import { engine, playAICards, aiSelectBottomCards } from '../lib/gameLogic';
 import { GamePhase } from '../types';
-import { NanningRules } from '../rules/nanningRules';
+import { NanningRules, getPatternName } from '../rules/nanningRules';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { MultiplayerLobby } from './MultiplayerLobby';
@@ -462,11 +462,11 @@ export const GameBoard: React.FC = () => {
           if (winnerTeamIdx === challengerTeamIdx) {
             // Challenger wins final trick: Challenger total = preFinal + kouDiPoints
             newTeams[challengerTeamIdx].score = prev.teams[challengerTeamIdx].score + kouDiPoints;
-            settlementMsg = `闲家赢得最后一圈！使用牌型 [${winnerPattern.type}] 结算 ${multiplier}倍扣牌（胜出牌型总张时），获得扣牌分 ${kouDiPoints} 分（本圈基础 ${points}分），折合闲家最终得分 ${newTeams[challengerTeamIdx].score} 分！`;
+            settlementMsg = `闲家赢得最后一圈！使用牌型 [${getPatternName(winnerPattern)}] 结算 ${multiplier}倍扣牌（胜出牌型总张时），获得扣牌分 ${kouDiPoints} 分（本圈基础 ${points}分），折合闲家最终得分 ${newTeams[challengerTeamIdx].score} 分！`;
           } else {
             // Banker wins final trick: Challenger total = preFinal - kouDiPoints
             newTeams[challengerTeamIdx].score = prev.teams[challengerTeamIdx].score - kouDiPoints;
-            settlementMsg = `庄家赢得最后一圈！使用牌型 [${winnerPattern.type}] 结算 ${multiplier}倍扣牌（胜出牌型总张时），扣除闲家 ${kouDiPoints} 分（本圈基础 ${points}分），折合闲家最终得分 ${newTeams[challengerTeamIdx].score} 分！`;
+            settlementMsg = `庄家赢得最后一圈！使用牌型 [${getPatternName(winnerPattern)}] 结算 ${multiplier}倍扣牌（胜出牌型总张时），扣除闲家 ${kouDiPoints} 分（本圈基础 ${points}分），折合闲家最终得分 ${newTeams[challengerTeamIdx].score} 分！`;
           }
         }
 
@@ -474,7 +474,7 @@ export const GameBoard: React.FC = () => {
         let nextBankerTeamIdx = bankerTeamIdx;
         let levelInc = 0;
 
-        if (score >= 160) {
+        if (score >= 240) {
           nextBankerTeamIdx = challengerTeamIdx;
           levelInc = engine.calculateChallengerLevelIncrease(score);
         } else {
@@ -519,7 +519,7 @@ export const GameBoard: React.FC = () => {
           gameWinner: gameWinner,
           message: isAbsoluteWin 
             ? `恭喜 ${nextBankerTeamIdx === 0 ? `${getPlayerName(0)}与${getPlayerName(2)}组合` : `${getPlayerName(1)}与${getPlayerName(3)}组合`} 成功打过 A 级，赢得终极胜利！`
-            : `${settlementMsg} ${score >= 160 ? "闲家夺庄成功！" : "庄家成功保庄！"}`
+            : `${settlementMsg} ${score >= 240 ? "闲家夺庄成功！" : "庄家成功保庄！"}`
         };
       }
 
@@ -1742,7 +1742,10 @@ export const GameBoard: React.FC = () => {
                   </div>
                 </div>
                 <p className="text-[10px] text-white/40 mt-1.5 leading-tight">
-                  ※ 游戏共使用 <strong className="text-gold">4副牌</strong>，整局总分为 <strong className="text-gold">400分</strong>。
+                  ※ 游戏共使用 <strong className="text-gold">6副牌</strong>，整局总分为 <strong className="text-gold">600分</strong>；默认不留底牌。
+                </p>
+                <p className="text-[10px] text-white/70 mt-1 leading-relaxed">
+                  牌型名称：同点3张起称三条、四条、五条、六条；连续3张起称连三、连四等；连续对子称拖拉机。相同总张数时，四条可压二连拖拉机，六条可压连三或三连拖拉机，其他同类情形依此类推。
                 </p>
               </div>
 
@@ -1756,7 +1759,7 @@ export const GameBoard: React.FC = () => {
                     <strong className="text-white">庄家方 (南北)</strong>: 负责防守。庄家拿到的分自动洗掉（不计入闲家总分）。
                   </li>
                   <li>
-                    <strong className="text-white">闲家方 (东西)</strong>: 负责夺分。通过压主、打副、打对来抓分，目标是累积到 <strong className="text-gold">160分</strong>。
+                    <strong className="text-white">闲家方 (东西)</strong>: 负责夺分。通过压主、打副、打对来抓分，目标是累积到 <strong className="text-gold">240分</strong>。
                   </li>
                 </ul>
               </div>
@@ -1764,7 +1767,7 @@ export const GameBoard: React.FC = () => {
               <div className="bg-[#14261a] p-3 rounded-xl border border-[#1b8c4d]/20">
                 <h3 className="font-extrabold text-[#d4af37] mb-1 flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#d4af37]" />
-                  庄家变动 & 升级标准 (160分临界值)
+                  庄家变动 & 升级标准 (240分临界值)
                 </h3>
                 <table className="w-full text-left text-[11px] mt-1 border-collapse text-left">
                   <thead>
@@ -1779,24 +1782,24 @@ export const GameBoard: React.FC = () => {
                       <td className="py-1 text-right text-gold">庄家升 3 级</td>
                     </tr>
                     <tr>
-                      <td className="py-1 flex items-center gap-1"><span className="text-green-500 font-bold">●</span> 5 ~ 75分 (小光)</td>
+                      <td className="py-1 flex items-center gap-1"><span className="text-green-500 font-bold">●</span> 5 ~ 115分 (小光)</td>
                       <td className="py-1 text-right text-gold">庄家升 2 级</td>
                     </tr>
                     <tr>
-                      <td className="py-1 flex items-center gap-1"><span className="text-yellow-500 font-bold">—</span> 80 ~ 155分</td>
+                      <td className="py-1 flex items-center gap-1"><span className="text-yellow-500 font-bold">—</span> 120 ~ 235分</td>
                       <td className="py-1 text-right text-gold">庄家升 1 级 (保庄)</td>
                     </tr>
                     <tr className="bg-[#d4af37]/10 font-bold">
-                      <td className="py-1 text-gold flex items-center gap-1 flex-row">⚡ 160 ~ 235分</td>
+                      <td className="py-1 text-gold flex items-center gap-1 flex-row">⚡ 240 ~ 355分</td>
                       <td className="py-1 text-right text-gold">闲家夺庄 (不升级)</td>
                     </tr>
                     <tr>
-                      <td className="py-1 flex items-center gap-1"><span className="text-orange-400 font-bold">▲</span> 240 ~ 315分</td>
+                      <td className="py-1 flex items-center gap-1"><span className="text-orange-400 font-bold">▲</span> 360 ~ 475分</td>
                       <td className="py-1 text-right text-gold">闲家夺庄，并升 1 级</td>
                     </tr>
                     <tr>
-                      <td className="py-1 flex items-center gap-1"><span className="text-red-500 font-bold">▲▲</span> 320分以上</td>
-                      <td className="py-1 text-right text-gold">闲家夺庄，并升 2 级 (+1/80分)</td>
+                      <td className="py-1 flex items-center gap-1"><span className="text-red-500 font-bold">▲▲</span> 480分以上</td>
+                      <td className="py-1 text-right text-gold">闲家夺庄，并升 2 级 (+1/120分)</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1808,9 +1811,9 @@ export const GameBoard: React.FC = () => {
                   末圈奖励与扣牌分替代规则 (v2.0)
                 </h3>
                 <p className="text-white/80 leading-relaxed text-[11px]">
-                  最后一圈胜出牌型不是单张时，末圈牌型张数将作为结算底牌乘数：
+                  不留底牌。最后一轮手上分按该轮出牌张数计倍：单张不翻倍；对子2倍，4张4倍，6张6倍，依此类推。
                   <br />
-                  <strong className="text-gold">扣牌分 = 末圈记分牌分值 × 胜出牌型总张数</strong>。
+                  <strong className="text-gold">扣牌分 = 最后一轮记分牌分值 × 最后一轮出牌张数</strong>。闲家赢末轮则将扣牌分计入闲家得分；庄家赢末轮则从闲家得分中扣除。
                 </p>
                 <div className="grid grid-cols-2 gap-2 mt-1.5 text-[11px] font-medium text-white/90">
                   <div className="bg-black/25 px-2 py-1 rounded">单张胜出：<strong className="text-gold">1倍 (常规)</strong></div>

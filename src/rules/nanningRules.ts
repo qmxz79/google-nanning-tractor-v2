@@ -1,7 +1,7 @@
 import { Card, CardPattern, CardPatternType, GameRuleEngine, PlayerPosition, Rank, Suit, Trick } from "../types";
 
 /**
- * 南宁四副牌拖拉机规则实现 v2.0
+ * 南宁六副牌拖拉机规则实现 v2.0
  */
 const RANK_VALUES: Record<Rank, number> = {
   '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14,
@@ -12,9 +12,39 @@ const SUIT_VALUES: Record<Suit, number> = {
   'spade': 4, 'heart': 3, 'club': 2, 'diamond': 1, 'joker': 0
 };
 
+const KIND_PATTERN_TYPES: Record<number, CardPatternType> = { 3: 'TRIPLE', 4: 'QUAD', 5: 'FIVE_KIND', 6: 'SIX_KIND' };
+
+function patternFamily(pattern: CardPattern): number {
+  return pattern.count / pattern.length;
+}
+
+function canPatternBeat(challenger: CardPattern, lead: CardPattern): boolean {
+  if (challenger.type === 'NONE' || lead.type === 'NONE' || challenger.count !== lead.count) return false;
+  if (challenger.type === lead.type && challenger.length === lead.length) return challenger.primaryValue > lead.primaryValue;
+
+  const challengerFamily = patternFamily(challenger);
+  const leadFamily = patternFamily(lead);
+  const challengerIsKind = challenger.length === 1 && challengerFamily >= 3;
+  const leadIsRun = lead.length > 1 && (leadFamily === 2 || leadFamily === 3 || leadFamily === 4);
+  if (challengerIsKind && leadIsRun && challengerFamily >= leadFamily && challenger.count === lead.count) {
+    return challenger.primaryValue > lead.primaryValue;
+  }
+  return false;
+}
+
+function getPatternGroupKey(card: Card, trumpSuit: Suit | null, level: Rank): number {
+  if (card.rank === 'BJ' || card.rank === 'SJ') return NanningRules.getCardWeight(card, trumpSuit, level);
+  const suitOrder = SUIT_VALUES[card.suit] || 0;
+  if (card.rank === '2' || card.rank === level) {
+    return NanningRules.getCardWeight(card, trumpSuit, level) * 10 + suitOrder;
+  }
+  const trumpOffset = NanningRules.isTrump(card, trumpSuit, level) ? 10000 : 0;
+  return trumpOffset + RANK_VALUES[card.rank] * 10 + suitOrder;
+}
+
 export const NanningRules: GameRuleEngine = {
-  name: "南宁四副牌拖拉机 (v2.0)",
-  numDecks: 4,
+  name: "南宁六副牌拖拉机 (v2.0)",
+  numDecks: 6,
 
   calculatePoints(cards: Card[]): number {
     const seenIds = new Set<string>();
@@ -74,26 +104,26 @@ export const NanningRules: GameRuleEngine = {
     // Group cards by weight
     const groups: Record<number, number> = {};
     cards.forEach(c => {
-      const w = this.getCardWeight(c, trumpSuit, level);
+      const w = getPatternGroupKey(c, trumpSuit, level);
       groups[w] = (groups[w] || 0) + 1;
     });
 
     const weights = Object.keys(groups).map(Number).sort((a, b) => b - a);
     const maxFreq = Math.max(...Object.values(groups));
 
-    // Plane check... QUAD check...
-    if (maxFreq === 4 && len % 4 === 0) {
-      if (isConsecutive(weights, len / 4, 4, groups, trumpSuit, level, cards)) {
-        return { type: 'PLANE', primaryValue: weights[0], length: len / 4, count: len };
+    for (const multiplicity of [4, 3, 2]) {
+      if (len % multiplicity === 0 && maxFreq >= multiplicity) {
+        const sequenceLength = len / multiplicity;
+        if (sequenceLength > 1 && isConsecutive(weights, sequenceLength, multiplicity, groups, trumpSuit, level, cards)) {
+          const type: CardPatternType = multiplicity === 2 ? 'TRACTOR' : multiplicity === 3 ? (sequenceLength === 2 ? 'BULLDOZER' : 'LONG_TRIPLE') : (sequenceLength === 2 ? 'PLANE' : 'LONG_QUAD');
+          return { type, primaryValue: weights[0], length: sequenceLength, count: len };
+        }
       }
-      if (len === 4) return { type: 'QUAD', primaryValue: weights[0], length: 1, count: 4 };
     }
 
-    if (maxFreq >= 3 && len % 3 === 0) {
-      if (isConsecutive(weights, len / 3, 3, groups, trumpSuit, level, cards)) {
-        return { type: 'BULLDOZER', primaryValue: weights[0], length: len / 3, count: len };
-      }
-      if (len === 3) return { type: 'TRIPLE', primaryValue: weights[0], length: 1, count: 3 };
+    const exactKind = Object.keys(groups).map(Number).find(weight => groups[weight] === len);
+    if (exactKind !== undefined && len >= 3) {
+      return { type: KIND_PATTERN_TYPES[len] || 'SIX_KIND', primaryValue: exactKind, length: 1, count: len };
     }
 
     if (maxFreq >= 2 && len % 2 === 0) {
@@ -148,7 +178,7 @@ export const NanningRules: GameRuleEngine = {
       } => {
         const hGroups: Record<number, number> = {};
         cards.forEach(c => {
-          const w = this.getCardWeight(c, trumpSuit, level);
+          const w = getPatternGroupKey(c, trumpSuit, level);
           hGroups[w] = (hGroups[w] || 0) + 1;
         });
         const counts = Object.values(hGroups);
@@ -158,8 +188,8 @@ export const NanningRules: GameRuleEngine = {
         for (let i = 0; i < weightsWithPairs.length - 1; i++) {
           const w1 = weightsWithPairs[i];
           const w2 = weightsWithPairs[i+1];
-          const c1 = cards.find(c => this.getCardWeight(c, trumpSuit, level) === w1);
-          const c2 = cards.find(c => this.getCardWeight(c, trumpSuit, level) === w2);
+          const c1 = cards.find(c => getPatternGroupKey(c, trumpSuit, level) === w1);
+          const c2 = cards.find(c => getPatternGroupKey(c, trumpSuit, level) === w2);
           if (c1 && c2 && areCardsCompatibleAndAdjacent(c1, c2, trumpSuit, level)) {
             hasTractor = true;
             break;
@@ -234,14 +264,16 @@ export const NanningRules: GameRuleEngine = {
       } else if (M > 4 && (
           leadPattern.type === 'PAIR' || leadPattern.type === 'TRACTOR' || 
           leadPattern.type === 'TRIPLE' || leadPattern.type === 'BULLDOZER' || 
-          leadPattern.type === 'QUAD' || leadPattern.type === 'PLANE')) {
+          leadPattern.type === 'QUAD' || leadPattern.type === 'PLANE' || leadPattern.type === 'LONG_TRIPLE' || leadPattern.type === 'LONG_QUAD' ||
+          Object.values(KIND_PATTERN_TYPES).includes(leadPattern.type))) {
         
-        const componentSize = (leadPattern.type === 'PAIR' || leadPattern.type === 'TRACTOR') ? 2 : 
-                              (leadPattern.type === 'TRIPLE' || leadPattern.type === 'BULLDOZER') ? 3 : 4;
+        const componentSize = leadPattern.type === 'PAIR' || leadPattern.type === 'TRACTOR' ? 2 :
+                              leadPattern.type === 'TRIPLE' || leadPattern.type === 'BULLDOZER' || leadPattern.type === 'LONG_TRIPLE' ? 3 :
+                              Object.values(KIND_PATTERN_TYPES).includes(leadPattern.type) ? leadPattern.count : 4;
         
         const handGroups: Record<number, number> = {};
         handMatching.forEach(c => {
-          const w = this.getCardWeight(c, trumpSuit, level);
+          const w = getPatternGroupKey(c, trumpSuit, level);
           handGroups[w] = (handGroups[w] || 0) + 1;
         });
         
@@ -250,13 +282,19 @@ export const NanningRules: GameRuleEngine = {
         
         const selGroups: Record<number, number> = {};
         selectedMatching.forEach(c => {
-          const w = this.getCardWeight(c, trumpSuit, level);
+          const w = getPatternGroupKey(c, trumpSuit, level);
           selGroups[w] = (selGroups[w] || 0) + 1;
         });
         const selectedComponents = Object.values(selGroups).filter(count => count >= componentSize).length;
 
         // Must match number of pairs/triples if you have them in the same suit
-        if (selectedComponents < Math.min(targetComponents, handComponents)) return false;
+        if (selectedComponents < Math.min(targetComponents, handComponents)) {
+          const kindCanReplaceRun = leadPattern.length > 1 && selectedMatching.some(card => {
+            const count = selectedMatching.filter(c => getPatternGroupKey(c, trumpSuit, level) === getPatternGroupKey(card, trumpSuit, level)).length;
+            return count === targetCount;
+          });
+          if (!kindCanReplaceRun) return false;
+        }
       }
     }
 
@@ -293,11 +331,7 @@ export const NanningRules: GameRuleEngine = {
       const pSuitLabel = pIsTrump ? 'trump' : (playerCards?.[0]?.suit || 'spade');
 
       // Rule: Mixed cards (NONE pattern) cannot win vs a valid pattern
-      if (pPattern.type === 'NONE') return;
-
-      // Rule: Must be same pattern type and length to compete
-      const matchesPattern = pPattern.type === leadPattern.type && pPattern.length === leadPattern.length;
-      if (!matchesPattern) return;
+      if (!canPatternBeat(pPattern, leadPattern)) return;
 
       if (pSuitLabel === leadSuitLabel) {
          if (pPattern.primaryValue > bestWeight) {
@@ -398,6 +432,23 @@ export function areAdjacent(w1: number, w2: number, trumpSuit: Suit | null, leve
   return false;
 }
 
+export function getPatternName(pattern: CardPattern): string {
+  const count = pattern.count;
+  if (pattern.type === 'SINGLE') return '单张';
+  if (pattern.type === 'PAIR') return '对子';
+  if (pattern.type === 'TRACTOR') return `${pattern.length}连拖拉机`;
+  if (pattern.type === 'TRIPLE') return '三条';
+  if (pattern.type === 'QUAD') return '四条';
+  if (pattern.type === 'FIVE_KIND') return '五条';
+  if (pattern.type === 'SIX_KIND') return '六条';
+  if (pattern.type === 'BULLDOZER') return '连三';
+  if (pattern.type === 'LONG_TRIPLE') return `${pattern.length}连三`;
+  if (pattern.type === 'PLANE') return '连四';
+  if (pattern.type === 'LONG_QUAD') return `${pattern.length}连四`;
+  if (pattern.type === 'NONE') return `不成型（${count}张）`;
+  return `${count}张组合`;
+}
+
 export function areCardsCompatibleAndAdjacent(c1: Card, c2: Card, trumpSuit: Suit | null, level: Rank): boolean {
   const isJoker1 = c1.suit === 'joker' || c1.rank === 'BJ' || c1.rank === 'SJ';
   const isJoker2 = c2.suit === 'joker' || c2.rank === 'BJ' || c2.rank === 'SJ';
@@ -433,12 +484,12 @@ export function areCardsCompatibleAndAdjacent(c1: Card, c2: Card, trumpSuit: Sui
 
   // Weight-based fallback (must be of same suit)
   if (!areAdjacent(w1, w2, trumpSuit, level)) return false;
-  return c1.suit === c2.suit;
+  return c1.suit === c2.suit && c1.rank !== c2.rank;
 }
 
 function areWeightsCompatible(w1: number, w2: number, cards: Card[], trumpSuit: Suit | null, level: Rank): boolean {
-  const c1 = cards.find(c => NanningRules.getCardWeight(c, trumpSuit, level) === w1);
-  const c2 = cards.find(c => NanningRules.getCardWeight(c, trumpSuit, level) === w2);
+  const c1 = cards.find(c => getPatternGroupKey(c, trumpSuit, level) === w1);
+  const c2 = cards.find(c => getPatternGroupKey(c, trumpSuit, level) === w2);
 
   if (!c1 || !c2) return false;
 
@@ -487,7 +538,7 @@ export function getPriorityForBulldozer6(
   const groups: Record<number, Card[]> = {};
   cards.forEach(c => {
     if (!c) return;
-    const w = NanningRules.getCardWeight(c, trumpSuit, level);
+    const w = getPatternGroupKey(c, trumpSuit, level);
     if (!groups[w]) groups[w] = [];
     groups[w].push(c);
   });
